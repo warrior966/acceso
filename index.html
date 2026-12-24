@@ -57,7 +57,7 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
 </main>
 
 <main id="admin" class="hidden">
- <div class="notice">El panel de administración de esta versión no tiene contraseña. Cualquier persona que abra el archivo puede modificar la configuración.</div>
+ <div class="notice">Panel de administración protegido mediante PIN.</div>
  <section class="panel">
   <h2>👥 Personas</h2><p class="hint">Añade a las personas que podrán utilizar la aplicación.</p>
   <div class="addrow"><input id="newPerson" type="text" maxlength="50" placeholder="Nombre de la persona"><button class="primary" id="addPerson">Añadir</button></div>
@@ -245,7 +245,15 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
   data = {people:[], zones:[], permissions:{}};
   saveData();
  }
+ const ADMIN_PIN = "14052013";
  function showTab(tab) {
+  if (tab === "admin") {
+   const enteredPin = window.prompt("Introduce el PIN de administrador:");
+   if (enteredPin !== ADMIN_PIN) {
+    if (enteredPin !== null) alert("PIN incorrecto.");
+    return;
+   }
+  }
   $("access").classList.toggle("hidden", tab !== "access");
   $("admin").classList.toggle("hidden", tab !== "admin");
   $("tab-access").classList.toggle("active", tab === "access");
