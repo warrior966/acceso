@@ -31,7 +31,7 @@ button{cursor:pointer;font:inherit}.primary{background:#1d4ed8;color:white;borde
 .empty strong{display:block;color:#172033;margin:8px 0 4px}
 footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
 .notice{background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:11px;font-size:13px;color:#1e40af;margin-bottom:14px}
-@media(max-width:430px){body{padding:14px}.addrow{flex-wrap:wrap}.addrow button{width:100%}}
+.result{border-radius:14px;padding:22px;text-align:center;margin-top:14px}.yes{background:#dcfce7;border:1px solid #86efac;color:#166534}.no{background:#fee2e2;border:1px solid #fca5a5;color:#991b1b}.result .symbol{font-size:42px}.result strong{display:block;font-size:23px;margin:8px} @media(max-width:430px){body{padding:14px}.addrow{flex-wrap:wrap}.addrow button{width:100%}}
 </style>
 </head>
 <body>
@@ -46,12 +46,13 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
 
 <main id="access">
  <section class="panel">
-  <h2>¿Quién quiere entrar?</h2>
-  <p class="hint">Selecciona tu nombre para consultar tus permisos.</p>
-  <select id="personSelect"><option value="">Selecciona una persona</option></select>
- </section>
- <section id="accessResult" aria-live="polite">
-  <div class="panel empty"><div style="font-size:34px">👤</div><strong>Identifícate para continuar</strong><span class="small">Tus zonas autorizadas aparecerán aquí.</span></div>
+  <h2>Consultar permiso</h2>
+  <p class="hint">Primero selecciona tu nombre y después la zona a la que quieres acceder.</p>
+  <label for="personSelect">1. Tu nombre</label>
+  <select id="personSelect"><option value="">Selecciona tu nombre</option></select>
+  <label for="zoneSelect" style="display:block;margin:14px 0 6px;font-size:13px;font-weight:600">2. Zona a la que quieres entrar</label>
+  <select id="zoneSelect" disabled><option value="">Primero selecciona tu nombre</option></select>
+  <section id="accessResult" aria-live="polite"></section>
  </section>
 </main>
 
@@ -126,16 +127,24 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
   if (data.people.some(person => person.id === previous)) select.value = previous;
  }
  function renderAccess() {
-  const person = data.people.find(p => p.id === $("personSelect").value);
-  if (!person) {
-   $("accessResult").innerHTML = `<div class="panel empty"><div style="font-size:34px">👤</div><strong>Identifícate para continuar</strong><span class="small">Selecciona tu nombre arriba.</span></div>`;
+  const personId = $("personSelect").value;
+  const zoneId = $("zoneSelect").value;
+  const person = data.people.find(p => p.id === personId);
+  $("accessResult").innerHTML = "";
+  $("zoneSelect").disabled = !person;
+  $("zoneSelect").innerHTML = person
+   ? '<option value="">Selecciona una zona</option>' + data.zones.map(z => `<option value="${escapeHTML(z.id)}">${escapeHTML(z.name)}</option>`).join("")
+   : '<option value="">Primero selecciona tu nombre</option>';
+  if (!person) return;
+  if (!data.zones.length) {
+   $("accessResult").innerHTML = '<p class="small" style="margin-top:14px">Todavía no hay zonas creadas.</p>';
    return;
   }
-  const permitted = data.zones.filter(zone => (data.permissions[person.id] || []).includes(zone.id));
-  $("accessResult").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin:15px 2px 10px;gap:8px"><strong>Zonas de ${escapeHTML(person.name)}</strong><span class="small">${permitted.length} autorizadas</span></div>` +
-   (permitted.length
-    ? permitted.map(zone => `<div class="zone"><div class="zone-icon">📍</div><div class="zone-info"><strong>${escapeHTML(zone.name)}</strong><span class="small">Acceso autorizado</span></div><span class="allowed">✓</span></div>`).join("")
-    : `<div class="panel empty"><div style="font-size:32px">🔒</div><strong>No tienes zonas asignadas</strong><span class="small">Consulta con el administrador.</span></div>`);
+  if (!zoneId || !data.zones.some(z => z.id === zoneId)) return;
+  $("zoneSelect").value = zoneId;
+  const zone = data.zones.find(z => z.id === zoneId);
+  const allowed = (data.permissions[personId] || []).includes(zoneId);
+  $("accessResult").innerHTML = `<div class="result ${allowed ? "yes" : "no"}"><div class="symbol">${allowed ? "✅" : "⛔"}</div><strong>${allowed ? "PUEDES ENTRAR" : "NO PUEDES ENTRAR"}</strong><div>${allowed ? "Tienes permiso para acceder a " : "No tienes permiso para acceder a "}<b>${escapeHTML(zone.name)}</b>.</div></div>`;
  }
  function renderPeople() {
   $("peopleList").innerHTML = data.people.length
@@ -244,7 +253,8 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
  }
  $("tab-access").addEventListener("click", () => showTab("access"));
  $("tab-admin").addEventListener("click", () => showTab("admin"));
- $("personSelect").addEventListener("change", renderAccess);
+ $("personSelect").addEventListener("change", () => { $("zoneSelect").value = ""; renderAccess(); });
+ $("zoneSelect").addEventListener("change", renderAccess);
  $("assignPerson").addEventListener("change", renderPermissions);
  $("addPerson").addEventListener("click", addPerson);
  $("addZone").addEventListener("click", addZone);
