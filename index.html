@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>Control de Zonas</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f3f5f9}
+*{box-sizing:border-box}body{margin:0;padding:20px;max-width:760px;margin-inline:auto}
+header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.logo{width:48px;height:48px;border-radius:14px;background:#dbeafe;display:grid;place-items:center;font-size:25px}
+h1{font-size:21px;margin:0}header p,.hint,.small{color:#64748b;font-size:13px;margin:3px 0}
+nav{display:flex;gap:6px;background:#e8edf5;padding:5px;border-radius:12px;margin-bottom:18px}
+nav button{flex:1;border:0;background:transparent;padding:11px 6px;border-radius:9px;font-weight:650;color:#64748b}
+nav button.active{background:white;color:#1d4ed8;box-shadow:0 1px 4px #0001}
+.panel{background:white;border:1px solid #e2e8f0;border-radius:15px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 7px}.hint{margin-bottom:13px}
+input[type=text],select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;background:white;min-width:0}
+button{cursor:pointer;font:inherit}.primary{background:#1d4ed8;color:white;border:0;border-radius:10px;padding:11px 15px;font-weight:650}
+.secondary{background:#f1f5f9;color:#334155;border:1px solid #dbe2ea;border-radius:10px;padding:9px 12px}
+.danger{color:#b91c1c}.addrow{display:flex;gap:8px}.addrow input{flex:1}
+.item,.zone{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid #edf0f4}
+.item:last-child,.zone:last-child{border-bottom:0}
+.zone{justify-content:flex-start;border:1px solid #e2e8f0;border-radius:12px;padding:13px;background:white}
+.zone-icon{width:39px;height:39px;border-radius:10px;background:#eff6ff;display:grid;place-items:center;font-size:20px}
+.zone-info{flex:1}.zone-info strong{display:block}.allowed{color:#15803d;font-weight:700}
+.checkrow{display:flex;align-items:center;gap:10px;padding:9px 0}
+.checkrow input{width:18px;height:18px;accent-color:#1d4ed8}
+.hidden{display:none!important}.empty{text-align:center;padding:25px 12px;color:#64748b}
+.empty strong{display:block;color:#172033;margin:8px 0 4px}
+footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
+.notice{background:#eff6ff;border:1px solid #bfdbfe;border-radius:11px;padding:11px;font-size:13px;color:#1e40af;margin-bottom:14px}
+@media(max-width:430px){body{padding:14px}.addrow{flex-wrap:wrap}.addrow button{width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <div class="logo">🔐</div>
+ <div><h1>Control de Zonas</h1><p>Gestión de accesos personales</p></div>
+</header>
+<nav>
+ <button id="tab-access" class="active" type="button">🚪 Acceso</button>
+ <button id="tab-admin" type="button">⚙️ Administración</button>
+</nav>
+
+<main id="access">
+ <section class="panel">
+  <h2>¿Quién quiere entrar?</h2>
+  <p class="hint">Selecciona tu nombre para consultar tus permisos.</p>
+  <select id="personSelect"><option value="">Selecciona una persona</option></select>
+ </section>
+ <section id="accessResult" aria-live="polite">
+  <div class="panel empty"><div style="font-size:34px">👤</div><strong>Identifícate para continuar</strong><span class="small">Tus zonas autorizadas aparecerán aquí.</span></div>
+ </section>
+</main>
+
+<main id="admin" class="hidden">
+ <div class="notice">El panel de administración de esta versión no tiene contraseña. Cualquier persona que abra el archivo puede modificar la configuración.</div>
+ <section class="panel">
+  <h2>👥 Personas</h2><p class="hint">Añade a las personas que podrán utilizar la aplicación.</p>
+  <div class="addrow"><input id="newPerson" type="text" maxlength="50" placeholder="Nombre de la persona"><button class="primary" id="addPerson">Añadir</button></div>
+  <div id="peopleList"></div>
+ </section>
+ <section class="panel">
+  <h2>📍 Zonas</h2><p class="hint">Crea los lugares a los que se puede conceder acceso.</p>
+  <div class="addrow"><input id="newZone" type="text" maxlength="50" placeholder="Nombre de la zona"><button class="primary" id="addZone">Añadir</button></div>
+  <div id="zonesList"></div>
+ </section>
+ <section class="panel">
+  <h2>🔑 Asignar permisos</h2><p class="hint">Selecciona una persona y marca las zonas a las que puede acceder.</p>
+  <label class="small" for="assignPerson">Persona</label>
+  <select id="assignPerson"><option value="">Selecciona persona</option></select>
+  <div id="permissionList" style="margin-top:12px"></div>
+  <button class="primary" id="savePermissions" style="width:100%;margin-top:12px">Guardar permisos</button>
+ </section>
+ <section class="panel">
+  <h2>💾 Copia de seguridad</h2>
+  <p class="hint">Los datos se guardan en este navegador y dispositivo. Exporta una copia para conservarlos o trasladarlos.</p>
+  <button class="secondary" id="exportData" style="width:100%">Exportar copia de seguridad</button>
+  <button class="secondary" id="importButton" style="width:100%;margin-top:8px">Importar copia de seguridad</button>
+  <input id="importFile" type="file" accept=".json,application/json" class="hidden">
+  <button class="secondary danger" id="resetData" style="width:100%;margin-top:8px">Borrar todos los datos</button>
+ </section>
+</main>
+<footer>Control de Zonas · Almacenamiento local</footer>
+
+<script>
+(() => {
+ "use strict";
+ const STORAGE_KEY = "control_zonas_app_v1";
+ const $ = id => document.getElementById(id);
+ const makeId = () => (window.crypto && crypto.randomUUID)
+   ? crypto.randomUUID()
+   : Date.now().toString(36) + Math.random().toString(36).slice(2);
+ let data = {people: [], zones: [], permissions: {}};
+
+ function loadData() {
+  try {
+   const raw = localStorage.getItem(STORAGE_KEY);
+   if (!raw) return;
+   const parsed = JSON.parse(raw);
+   if (Array.isArray(parsed.people) && Array.isArray(parsed.zones) &&
+       parsed.permissions && typeof parsed.permissions === "object") data = parsed;
+  } catch (error) {
+   alert("No se pudieron leer los datos guardados. Se iniciará una configuración vacía.");
+  }
+ }
+ function saveData() {
+  try {
+   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+   renderAll();
+  } catch (error) {
+   alert("No se pudieron guardar los datos. Comprueba el espacio disponible del navegador.");
+  }
+ }
+ function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  })[char]);
+ }
+ function fillPeopleSelect(id, placeholder) {
+  const select = $(id), previous = select.value;
+  select.innerHTML = `<option value="">${placeholder}</option>` +
+   data.people.map(person => `<option value="${escapeHTML(person.id)}">${escapeHTML(person.name)}</option>`).join("");
+  if (data.people.some(person => person.id === previous)) select.value = previous;
+ }
+ function renderAccess() {
+  const person = data.people.find(p => p.id === $("personSelect").value);
+  if (!person) {
+   $("accessResult").innerHTML = `<div class="panel empty"><div style="font-size:34px">👤</div><strong>Identifícate para continuar</strong><span class="small">Selecciona tu nombre arriba.</span></div>`;
+   return;
+  }
+  const permitted = data.zones.filter(zone => (data.permissions[person.id] || []).includes(zone.id));
+  $("accessResult").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin:15px 2px 10px;gap:8px"><strong>Zonas de ${escapeHTML(person.name)}</strong><span class="small">${permitted.length} autorizadas</span></div>` +
+   (permitted.length
+    ? permitted.map(zone => `<div class="zone"><div class="zone-icon">📍</div><div class="zone-info"><strong>${escapeHTML(zone.name)}</strong><span class="small">Acceso autorizado</span></div><span class="allowed">✓</span></div>`).join("")
+    : `<div class="panel empty"><div style="font-size:32px">🔒</div><strong>No tienes zonas asignadas</strong><span class="small">Consulta con el administrador.</span></div>`);
+ }
+ function renderPeople() {
+  $("peopleList").innerHTML = data.people.length
+   ? data.people.map(p => `<div class="item"><span>👤 ${escapeHTML(p.name)}</span><button class="secondary danger" data-remove-person="${escapeHTML(p.id)}">Eliminar</button></div>`).join("")
+   : `<p class="small">Todavía no hay personas.</p>`;
+ }
+ function renderZones() {
+  $("zonesList").innerHTML = data.zones.length
+   ? data.zones.map(z => `<div class="item"><span>📍 ${escapeHTML(z.name)}</span><button class="secondary danger" data-remove-zone="${escapeHTML(z.id)}">Eliminar</button></div>`).join("")
+   : `<p class="small">Todavía no hay zonas.</p>`;
+ }
+ function renderPermissions() {
+  const personId = $("assignPerson").value;
+  if (!personId) {
+   $("permissionList").innerHTML = `<p class="small">Selecciona una persona para configurar sus zonas.</p>`;
+   return;
+  }
+  if (!data.zones.length) {
+   $("permissionList").innerHTML = `<p class="small">Primero crea alguna zona.</p>`;
+   return;
+  }
+  const granted = data.permissions[personId] || [];
+  $("permissionList").innerHTML = `<p class="small">Zonas permitidas para esta persona:</p>` +
+   data.zones.map(z => `<label class="checkrow"><input type="checkbox" data-zone="${escapeHTML(z.id)}" ${granted.includes(z.id) ? "checked" : ""}><span>${escapeHTML(z.name)}</span></label>`).join("");
+ }
+ function renderAll() {
+  fillPeopleSelect("personSelect", "Selecciona una persona");
+  fillPeopleSelect("assignPerson", "Selecciona persona");
+  renderPeople(); renderZones(); renderPermissions(); renderAccess();
+ }
+ function addPerson() {
+  const name = $("newPerson").value.trim();
+  if (!name) return alert("Escribe un nombre.");
+  if (data.people.some(p => p.name.toLowerCase() === name.toLowerCase())) return alert("Esta persona ya existe.");
+  data.people.push({id: makeId(), name});
+  $("newPerson").value = "";
+  saveData();
+ }
+ function addZone() {
+  const name = $("newZone").value.trim();
+  if (!name) return alert("Escribe una zona.");
+  if (data.zones.some(z => z.name.toLowerCase() === name.toLowerCase())) return alert("Esta zona ya existe.");
+  data.zones.push({id: makeId(), name});
+  $("newZone").value = "";
+  saveData();
+ }
+ function removePerson(id) {
+  const person = data.people.find(p => p.id === id);
+  if (!person || !confirm(`¿Eliminar a ${person.name}?`)) return;
+  data.people = data.people.filter(p => p.id !== id);
+  delete data.permissions[id];
+  saveData();
+ }
+ function removeZone(id) {
+  const zone = data.zones.find(z => z.id === id);
+  if (!zone || !confirm(`¿Eliminar la zona ${zone.name}?`)) return;
+  data.zones = data.zones.filter(z => z.id !== id);
+  Object.keys(data.permissions).forEach(id => {
+   data.permissions[id] = (data.permissions[id] || []).filter(zoneId => zoneId !== id);
+  });
+  // Elimina el permiso de la zona borrada en todas las personas.
+  Object.keys(data.permissions).forEach(personId => {
+   data.permissions[personId] = (data.permissions[personId] || []).filter(zoneId => zoneId !== zone.id);
+  });
+  saveData();
+ }
+ function savePermissions() {
+  const personId = $("assignPerson").value;
+  if (!personId) return alert("Selecciona una persona.");
+  data.permissions[personId] = [...$("permissionList").querySelectorAll("input[data-zone]:checked")].map(input => input.dataset.zone);
+  saveData();
+  alert("Permisos guardados correctamente.");
+ }
+ function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "copia-control-zonas.json"; a.click();
+  URL.revokeObjectURL(url);
+ }
+ function importData(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+   try {
+    const imported = JSON.parse(reader.result);
+    if (!Array.isArray(imported.people) || !Array.isArray(imported.zones) ||
+        !imported.permissions || typeof imported.permissions !== "object") throw new Error("Formato no válido");
+    if (!confirm("¿Sustituir los datos actuales por la copia?")) return;
+    data = imported; saveData(); alert("Copia importada correctamente.");
+   } catch (error) { alert("El archivo no es una copia válida."); }
+   $("importFile").value = "";
+  };
+  reader.readAsText(file);
+ }
+ function resetData() {
+  if (!confirm("¿Seguro que quieres borrar todas las personas, zonas y permisos?")) return;
+  data = {people:[], zones:[], permissions:{}};
+  saveData();
+ }
+ function showTab(tab) {
+  $("access").classList.toggle("hidden", tab !== "access");
+  $("admin").classList.toggle("hidden", tab !== "admin");
+  $("tab-access").classList.toggle("active", tab === "access");
+  $("tab-admin").classList.toggle("active", tab === "admin");
+ }
+ $("tab-access").addEventListener("click", () => showTab("access"));
+ $("tab-admin").addEventListener("click", () => showTab("admin"));
+ $("personSelect").addEventListener("change", renderAccess);
+ $("assignPerson").addEventListener("change", renderPermissions);
+ $("addPerson").addEventListener("click", addPerson);
+ $("addZone").addEventListener("click", addZone);
+ $("savePermissions").addEventListener("click", savePermissions);
+ $("exportData").addEventListener("click", exportData);
+ $("importButton").addEventListener("click", () => $("importFile").click());
+ $("importFile").addEventListener("change", event => importData(event.target.files[0]));
+ $("resetData").addEventListener("click", resetData);
+ $("peopleList").addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-person]");
+  if (button) removePerson(button.dataset.removePerson);
+ });
+ $("zonesList").addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-zone]");
+  if (button) removeZone(button.dataset.removeZone);
+ });
+ loadData();
+ renderAll();
+})();
+</script>
+</body>
+</html>
