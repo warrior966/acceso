@@ -45,13 +45,18 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
 </nav>
 
 <main id="access">
- <section class="panel">
+ <section class="panel" id="zoneSetup">
+  <h2>Selecciona la zona de este dispositivo</h2>
+  <p class="hint">Esta elección se mantiene mientras la web esté abierta. Para cambiarla, recarga la página.</p>
+  <label for="deviceZoneSelect">Zona de instalación</label>
+  <select id="deviceZoneSelect"><option value="">Selecciona una zona</option></select>
+  <button class="primary" id="confirmDeviceZone" style="width:100%;margin-top:12px">Continuar</button>
+ </section>
+ <section class="panel hidden" id="personAccess">
   <h2>Consultar permiso</h2>
-  <p class="hint">Primero selecciona tu nombre y después la zona a la que quieres acceder.</p>
-  <label for="personSelect">1. Tu nombre</label>
+  <p class="hint">Zona de este dispositivo: <strong id="currentZoneLabel"></strong></p>
+  <label for="personSelect">Tu nombre</label>
   <select id="personSelect"><option value="">Selecciona tu nombre</option></select>
-  <label for="zoneSelect" style="display:block;margin:14px 0 6px;font-size:13px;font-weight:600">2. Zona a la que quieres entrar</label>
-  <select id="zoneSelect" disabled><option value="">Primero selecciona tu nombre</option></select>
   <section id="accessResult" aria-live="polite"></section>
  </section>
 </main>
@@ -95,6 +100,7 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
    ? crypto.randomUUID()
    : Date.now().toString(36) + Math.random().toString(36).slice(2);
  let data = {people: [], zones: [], permissions: {}};
+ let currentZoneId = "";
 
  function loadData() {
   try {
@@ -128,23 +134,25 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
  }
  function renderAccess() {
   const personId = $("personSelect").value;
-  const zoneId = $("zoneSelect").value;
   const person = data.people.find(p => p.id === personId);
   $("accessResult").innerHTML = "";
-  $("zoneSelect").disabled = !person;
-  $("zoneSelect").innerHTML = person
-   ? '<option value="">Selecciona una zona</option>' + data.zones.map(z => `<option value="${escapeHTML(z.id)}">${escapeHTML(z.name)}</option>`).join("")
-   : '<option value="">Primero selecciona tu nombre</option>';
-  if (!person) return;
-  if (!data.zones.length) {
-   $("accessResult").innerHTML = '<p class="small" style="margin-top:14px">Todavía no hay zonas creadas.</p>';
+  if (!currentZoneId || !data.zones.some(z => z.id === currentZoneId)) {
+   $("zoneSetup").classList.remove("hidden");
+   $("personAccess").classList.add("hidden");
+   currentZoneId = "";
    return;
   }
-  if (!zoneId || !data.zones.some(z => z.id === zoneId)) return;
-  $("zoneSelect").value = zoneId;
-  const zone = data.zones.find(z => z.id === zoneId);
-  const allowed = (data.permissions[personId] || []).includes(zoneId);
+  if (!person) return;
+  const zone = data.zones.find(z => z.id === currentZoneId);
+  const allowed = (data.permissions[personId] || []).includes(currentZoneId);
   $("accessResult").innerHTML = `<div class="result ${allowed ? "yes" : "no"}"><div class="symbol">${allowed ? "✅" : "⛔"}</div><strong>${allowed ? "PUEDES ENTRAR" : "NO PUEDES ENTRAR"}</strong><div>${allowed ? "Tienes permiso para acceder a " : "No tienes permiso para acceder a "}<b>${escapeHTML(zone.name)}</b>.</div></div>`;
+ }
+ function renderDeviceZoneSelect() {
+  const select = $("deviceZoneSelect");
+  const previous = select.value;
+  select.innerHTML = '<option value="">Selecciona una zona</option>' +
+   data.zones.map(z => `<option value="${escapeHTML(z.id)}">${escapeHTML(z.name)}</option>`).join("");
+  if (data.zones.some(z => z.id === previous)) select.value = previous;
  }
  function renderPeople() {
   $("peopleList").innerHTML = data.people.length
@@ -171,8 +179,9 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
    data.zones.map(z => `<label class="checkrow"><input type="checkbox" data-zone="${escapeHTML(z.id)}" ${granted.includes(z.id) ? "checked" : ""}><span>${escapeHTML(z.name)}</span></label>`).join("");
  }
  function renderAll() {
-  fillPeopleSelect("personSelect", "Selecciona una persona");
+  fillPeopleSelect("personSelect", "Selecciona tu nombre");
   fillPeopleSelect("assignPerson", "Selecciona persona");
+  renderDeviceZoneSelect();
   renderPeople(); renderZones(); renderPermissions(); renderAccess();
  }
  function addPerson() {
@@ -261,8 +270,17 @@ footer{text-align:center;color:#94a3b8;font-size:12px;padding:12px}
  }
  $("tab-access").addEventListener("click", () => showTab("access"));
  $("tab-admin").addEventListener("click", () => showTab("admin"));
- $("personSelect").addEventListener("change", () => { $("zoneSelect").value = ""; renderAccess(); });
- $("zoneSelect").addEventListener("change", renderAccess);
+ $("confirmDeviceZone").addEventListener("click", () => {
+  const selected = $("deviceZoneSelect").value;
+  if (!selected) return alert("Selecciona una zona para este dispositivo.");
+  currentZoneId = selected;
+  $("currentZoneLabel").textContent = data.zones.find(z => z.id === selected).name;
+  $("zoneSetup").classList.add("hidden");
+  $("personAccess").classList.remove("hidden");
+  $("personSelect").value = "";
+  $("accessResult").innerHTML = "";
+ });
+ $("personSelect").addEventListener("change", renderAccess);
  $("assignPerson").addEventListener("change", renderPermissions);
  $("addPerson").addEventListener("click", addPerson);
  $("addZone").addEventListener("click", addZone);
